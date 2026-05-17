@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Human 2.0 — Органика vs Кибернетика</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --neon:#00f0ff;
+  --neon2:#ff2d78;
+  --neon3:#b400ff;
+  --bg:#03060d;
+  --border:rgba(0,240,255,0.18);
+  --panel-w:520px;
+  --font-hud:'Orbitron',monospace;
+  --font-mono:'Share Tech Mono',monospace;
+  --font-body:'Inter',sans-serif;
+}
+
+html,body{
+  height:100%;
+  background:var(--bg);
+  color:var(--neon);
+  font-family:var(--font-mono);
+  overflow:hidden;
+  user-select:none;
+}
+
+.grid-bg{
+  position:fixed;inset:0;z-index:0;
+  background-image:
+    linear-gradient(rgba(0,240,255,0.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,240,255,0.04) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;
+}
+
+.scanline{
+  position:fixed;inset:0;z-index:1;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px);
+  pointer-events:none;
+}
+
+.hud-header{
+  position:relative;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 28px;
+  border-bottom:1px solid var(--border);
+  background:rgba(3,6,13,0.92);
+}
+
+.main-title{
+  font-family:var(--font-hud);
+  font-size:clamp(11px,1.4vw,18px);
+  font-weight:900;
+  letter-spacing:0.22em;
+  color:var(--neon);
+  text-shadow:0 0 16px var(--neon),0 0 40px rgba(0,240,255,0.25);
+}
+
+.vs{color:var(--neon2);text-shadow:0 0 12px var(--neon2)}
+
+.hud-side{display:flex;flex-direction:column;gap:2px;font-size:10px;opacity:0.65}
+.hud-lbl{color:var(--neon2);letter-spacing:0.12em}
+.hud-val{color:var(--neon);font-family:var(--font-hud);font-size:10px}
+.blink{animation:blink 1.4s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+.workspace{
+  position:relative;z-index:5;
+  display:flex;align-items:stretch;
+  height:calc(100vh - 52px - 30px);
+}
+
+.skeleton-stage{
+  flex:1;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+  overflow:hidden;
+}
+
+.holo-glow{
+  position:absolute;
+  width:380px;height:380px;
+  border-radius:50%;
+  border:1px solid rgba(0,240,255,0.05);
+  animation:spin 25s linear infinite;
+  pointer-events:none;
+}
+.holo-glow2{
+  width:520px;height:520px;
+  border-color:rgba(0,240,255,0.03);
+  animation-duration:40s;
+  animation-direction:reverse;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.holo-floor{
+  position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+  width:200px;height:24px;
+  background:radial-gradient(ellipse,rgba(0,240,255,0.16) 0%,transparent 70%);
+  filter:blur(5px);
+  pointer-events:none;
+}
+
+#skeletonSvg{
+  height:calc(100vh - 130px);
+  max-height:660px;
+  width:auto;
+  display:block;
+  filter:drop-shadow(0 0 8px rgba(0,240,255,0.2));
+}
+
+.bone-group{
+  stroke:rgba(0,180,220,0.55);
+  stroke-linecap:round;
+  fill:none;
+  pointer-events:none;
+}
+
+.rib-group{
+  stroke:rgba(0,180,220,0.3);
+  fill:none;
+  pointer-events:none;
+}
+
+.joint-hit{
+  fill:transparent;
+  stroke:none;
+  cursor:pointer;
+}
+
+.joint-vis{
+  fill:rgba(0,240,255,0.12);
+  stroke:var(--neon);
+  stroke-width:1.5;
+  pointer-events:none;
+  transition:fill 0.25s;
+}
+
+.joint-heart-vis{
+  fill:rgba(255,45,120,0.18);
+  stroke:var(--neon2);
+  stroke-width:1.5;
+  pointer-events:none;
+  animation:hb 1.1s ease-in-out infinite;
+  transform-origin:150px 145px;
+}
+@keyframes hb{0%,100%{transform:scale(1)}14%{transform:scale(1.28)}28%{transform:scale(1)}42%{transform:scale(1.15)}70%{transform:scale(1)}}
+
+.joint-group:hover .joint-vis{
+  fill:rgba(0,240,255,0.6);
+  filter:drop-shadow(0 0 6px var(--neon)) drop-shadow(0 0 14px var(--neon));
+}
+
+.joint-group:hover .joint-heart-vis{
+  fill:rgba(255,45,120,0.7);
+  filter:drop-shadow(0 0 6px var(--neon2));
+}
+
+.joint-group.active .joint-vis{
+  fill:rgba(0,240,255,0.85);
+  stroke:#fff;
+  stroke-width:2;
+  filter:drop-shadow(0 0 8px var(--neon)) drop-shadow(0 0 20px var(--neon));
+}
+
+.joint-group.active .joint-heart-vis{
+  fill:rgba(255,45,120,0.9);
+  stroke:#fff;
+  filter:drop-shadow(0 0 8px var(--neon2));
+}
+
+.lbl{
+  fill:rgba(0,240,255,0.45);
+  font-family:'Share Tech Mono',monospace;
+  font-size:8px;
+  pointer-events:none;
+}
+
+.info-panel{
+  position:relative;
+  width:var(--panel-w);
+  flex-shrink:0;
+  background:rgba(3,6,13,0.97);
+  border-left:1px solid var(--border);
+  transform:translateX(100%);
+  transition:transform 0.48s cubic-bezier(0.23,1,0.32,1);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+.info-panel::before{
+  content:'';
+  position:absolute;top:0;left:0;
+  width:2px;height:100%;
+  background:linear-gradient(to bottom,var(--neon),var(--neon2),var(--neon3),transparent);
+  opacity:0.75;
+}
+
+.info-panel.open{transform:translateX(0)}
+
+.close-btn{
+  position:absolute;top:12px;right:14px;z-index:30;
+  background:transparent;
+  border:1px solid var(--border);
+  color:var(--neon);
+  font-size:13px;
+  width:28px;height:28px;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);
+  transition:background 0.2s,color 0.2s,border-color 0.2s;
+  line-height:1;
+}
+.close-btn:hover{background:rgba(255,45,120,0.18);color:var(--neon2);border-color:var(--neon2)}
+
+.panel-scroll{
+  flex:1;
+  overflow-y:auto;
+  padding:22px 22px 18px;
+  scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;
+}
+
+.panel-head{
+  display:flex;align-items:baseline;gap:10px;
+  margin-bottom:18px;padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+}
+.panel-id{font-family:var(--font-hud);font-size:9px;letter-spacing:0.28em;color:var(--neon2);opacity:0.8}
+.panel-title{font-family:var(--font-hud);font-size:14px;font-weight:700;color:var(--neon);letter-spacing:0.1em;text-shadow:0 0 10px rgba(0,240,255,0.4)}
+
+.dual{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
+
+.block{border-radius:2px;overflow:hidden}
+
+.block-organic{
+  background:#f1f5ee;
+  color:#1a2a1a;
+  border:1px solid rgba(58,138,74,0.28);
+}
+.block-mech{
+  background:#070c18;
+  color:var(--neon);
+  border:1px solid var(--border);
+}
+
+.block-hdr{
+  display:flex;align-items:center;gap:7px;
+  padding:7px 13px;font-size:10px;letter-spacing:0.18em;font-weight:700;
+}
+.block-organic .block-hdr{background:#3a8a4a;color:#fff;font-family:var(--font-body)}
+.block-mech .block-hdr{background:rgba(0,240,255,0.07);font-family:var(--font-hud);border-bottom:1px solid var(--border)}
+
+.block-img{
+  width:100%;height:120px;
+  object-fit:cover;display:block;
+}
+.block-organic .block-img{filter:saturate(0.65)}
+.block-mech .block-img{filter:saturate(0.25) brightness(0.65) hue-rotate(180deg)}
+
+.block-sub{padding:9px 13px 3px;font-size:12px;font-weight:600}
+.block-organic .block-sub{font-family:var(--font-body);color:#1a3a1a}
+.block-mech .block-sub{font-family:var(--font-hud);font-size:10px;letter-spacing:0.08em}
+
+.block-desc{padding:0 13px 9px;font-size:11px;line-height:1.65;opacity:0.78}
+.block-organic .block-desc{font-family:var(--font-body);color:#2a3a2a}
+
+.stats{display:flex;flex-wrap:wrap;gap:5px;padding:0 13px 11px}
+
+.stat{font-size:9px;padding:3px 7px;border-radius:1px;letter-spacing:0.08em}
+.block-organic .stat{background:rgba(58,138,74,0.12);border:1px solid rgba(58,138,74,0.35);color:#3a8a4a;font-family:var(--font-body)}
+.block-mech .stat{background:rgba(0,240,255,0.07);border:1px solid rgba(0,240,255,0.22);color:var(--neon);font-family:var(--font-mono)}
+
+.upgrade-btn{
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  width:100%;padding:13px 18px;
+  background:transparent;
+  border:1px solid var(--neon);
+  color:var(--neon);
+  font-family:var(--font-hud);
+  font-size:11px;letter-spacing:0.22em;
+  text-decoration:none;
+  position:relative;overflow:hidden;
+  transition:color 0.3s,box-shadow 0.3s;
+}
+.upgrade-btn::before{
+  content:'';
+  position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(0,240,255,0.13),transparent);
+  transition:left 0.5s;
+}
+.upgrade-btn:hover::before{left:100%}
+.upgrade-btn:hover{color:#fff;box-shadow:0 0 18px rgba(0,240,255,0.28),inset 0 0 18px rgba(0,240,255,0.04)}
+.btn-pre{color:var(--neon2);font-size:9px;opacity:0.7}
+.btn-arr{font-size:15px}
+
+.status-bar{
+  position:fixed;bottom:0;left:0;right:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 28px;
+  background:rgba(3,6,13,0.92);
+  border-top:1px solid var(--border);
+  font-size:9px;letter-spacing:0.18em;opacity:0.65;
+}
+.dots{display:flex;gap:5px}
+.dots span{
+  width:5px;height:5px;border-radius:50%;background:var(--neon);
+  animation:dpulse 1.4s ease-in-out infinite;
+}
+.dots span:nth-child(2){animation-delay:0.2s}
+.dots span:nth-child(3){animation-delay:0.4s}
+@keyframes dpulse{0%,100%{opacity:0.2;transform:scale(0.8)}50%{opacity:1;transform:scale(1)}}
+
+@media(max-width:860px){
+  :root{--panel-w:100vw}
+  .info-panel{position:fixed;top:52px;right:0;bottom:30px;width:100vw}
+}
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="scanline"></div>
+
+<header class="hud-header">
+  <div class="hud-side">
+    <span class="hud-lbl">SYS</span>
+    <span class="hud-val">HUMAN_2.0</span>
+  </div>
+  <h1 class="main-title">ОРГАНИКА <span class="vs">VS</span> КИБЕРНЕТИКА</h1>
+  <div class="hud-side" style="text-align:right">
+    <span class="hud-lbl">BUILD</span>
+    <span class="hud-val blink">2049.01</span>
+  </div>
+</header>
+
+<main class="workspace">
+  <div class="skeleton-stage">
+    <div class="holo-glow"></div>
+    <div class="holo-glow holo-glow2"></div>
+
+    <svg id="skeletonSvg" viewBox="0 0 300 680" xmlns="http://www.w3.org/2000/svg">
+
+      <g class="bone-group" stroke-width="1.6">
+        <ellipse cx="150" cy="38" rx="26" ry="32"/>
+        <line x1="150" y1="70" x2="150" y2="360"/>
+        <line x1="95" y1="105" x2="205" y2="105"/>
+        <line x1="95" y1="105" x2="60" y2="195"/>
+        <line x1="60" y1="195" x2="38" y2="300"/>
+        <line x1="38" y1="300" x2="20" y2="378"/>
+        <line x1="205" y1="105" x2="240" y2="195"/>
+        <line x1="240" y1="195" x2="262" y2="300"/>
+        <line x1="262" y1="300" x2="280" y2="378"/>
+        <line x1="120" y1="360" x2="98" y2="440"/>
+        <line x1="98" y1="440" x2="95" y2="540"/>
+        <line x1="95" y1="540" x2="92" y2="630"/>
+        <line x1="180" y1="360" x2="202" y2="440"/>
+        <line x1="202" y1="440" x2="205" y2="540"/>
+        <line x1="205" y1="540" x2="208" y2="630"/>
+        <path d="M110 340 Q150 365 190 340 Q195 360 190 375 Q150 400 110 375 Z" stroke-width="1.2"/>
+      </g>
+
+      <g class="rib-group" stroke-width="1">
+        <path d="M148 182 Q118 192 108 208"/>
+        <path d="M152 182 Q182 192 192 208"/>
+        <path d="M147 198 Q116 208 107 226"/>
+        <path d="M153 198 Q184 208 193 226"/>
+        <path d="M146 215 Q115 225 108 244"/>
+        <path d="M154 215 Q185 225 192 244"/>
+        <path d="M146 232 Q116 242 110 260"/>
+        <path d="M154 232 Q184 242 190 260"/>
+        <path d="M147 249 Q118 258 113 274"/>
+        <path d="M153 249 Q182 258 187 274"/>
+        <path d="M148 266 Q122 274 117 288"/>
+        <path d="M152 266 Q178 274 183 288"/>
+      </g>
+
+      <g id="joints">
+
+        <g class="joint-group" data-id="head">
+          <circle class="joint-hit" cx="150" cy="38" r="18"/>
+          <circle class="joint-vis" cx="150" cy="38" r="10"/>
+          <text class="lbl" x="164" y="41">ЧЕРЕП</text>
+        </g>
+
+        <g class="joint-group" data-id="heart">
+          <circle class="joint-hit" cx="150" cy="145" r="16"/>
+          <circle class="joint-heart-vis" cx="150" cy="145" r="8"/>
+          <text class="lbl" x="162" y="148">СЕРДЦЕ</text>
+        </g>
+
+        <g class="joint-group" data-id="spine">
+          <circle class="joint-hit" cx="150" cy="270" r="14"/>
+          <circle class="joint-vis" cx="150" cy="270" r="7"/>
+          <text class="lbl" x="160" y="273">Th8</text>
+        </g>
+
+        <g class="joint-group" data-id="shoulder-l">
+          <circle class="joint-hit" cx="95" cy="105" r="16"/>
+          <circle class="joint-vis" cx="95" cy="105" r="8"/>
+          <text class="lbl" x="48" y="98">ПЛЕЧО.L</text>
+        </g>
+
+        <g class="joint-group" data-id="shoulder-r">
+          <circle class="joint-hit" cx="205" cy="105" r="16"/>
+          <circle class="joint-vis" cx="205" cy="105" r="8"/>
+          <text class="lbl" x="214" y="98">ПЛЕЧО.R</text>
+        </g>
+
+        <g class="joint-group" data-id="elbow-l">
+          <circle class="joint-hit" cx="60" cy="195" r="15"/>
+          <circle class="joint-vis" cx="60" cy="195" r="7"/>
+          <text class="lbl" x="10" y="191">ЛОКОТЬ.L</text>
+        </g>
+
+        <g class="joint-group" data-id="elbow-r">
+          <circle class="joint-hit" cx="240" cy="195" r="15"/>
+          <circle class="joint-vis" cx="240" cy="195" r="7"/>
+          <text class="lbl" x="248" y="191">ЛОКОТЬ.R</text>
+        </g>
+
+        <g class="joint-group" data-id="wrist-l">
+          <circle class="joint-hit" cx="38" cy="300" r="14"/>
+          <circle class="joint-vis" cx="38" cy="300" r="6"/>
+          <text class="lbl" x="2" y="295">КИСТЬ.L</text>
+        </g>
+
+        <g class="joint-group" data-id="wrist-r">
+          <circle class="joint-hit" cx="262" cy="300" r="14"/>
+          <circle class="joint-vis" cx="262" cy="300" r="6"/>
+          <text class="lbl" x="270" y="295">КИСТЬ.R</text>
+        </g>
+
+        <g class="joint-group" data-id="hip-l">
+          <circle class="joint-hit" cx="120" cy="360" r="16"/>
+          <circle class="joint-vis" cx="120" cy="360" r="8"/>
+          <text class="lbl" x="72" y="355">БЕДРО.L</text>
+        </g>
+
+        <g class="joint-group" data-id="hip-r">
+          <circle class="joint-hit" cx="180" cy="360" r="16"/>
+          <circle class="joint-vis" cx="180" cy="360" r="8"/>
+          <text class="lbl" x="188" y="355">БЕДРО.R</text>
+        </g>
+
+        <g class="joint-group" data-id="knee-l">
+          <circle class="joint-hit" cx="98" cy="440" r="15"/>
+          <circle class="joint-vis" cx="98" cy="440" r="7"/>
+          <text class="lbl" x="52" y="435">КОЛЕНО.L</text>
+        </g>
+
+        <g class="joint-group" data-id="knee-r">
+          <circle class="joint-hit" cx="202" cy="440" r="15"/>
+          <circle class="joint-vis" cx="202" cy="440" r="7"/>
+          <text class="lbl" x="210" y="435">КОЛЕНО.R</text>
+        </g>
+
+        <g class="joint-group" data-id="ankle-l">
+          <circle class="joint-hit" cx="95" cy="540" r="14"/>
+          <circle class="joint-vis" cx="95" cy="540" r="6"/>
+          <text class="lbl" x="52" y="535">ГОЛЕНЬ.L</text>
+        </g>
+
+        <g class="joint-group" data-id="ankle-r">
+          <circle class="joint-hit" cx="205" cy="540" r="14"/>
+          <circle class="joint-vis" cx="205" cy="540" r="6"/>
+          <text class="lbl" x="212" y="535">ГОЛЕНЬ.R</text>
+        </g>
+
+        <g class="joint-group" data-id="foot-l">
+          <circle class="joint-hit" cx="92" cy="630" r="14"/>
+          <circle class="joint-vis" cx="92" cy="630" r="6"/>
+          <text class="lbl" x="56" y="625">СТОПА.L</text>
+        </g>
+
+        <g class="joint-group" data-id="foot-r">
+          <circle class="joint-hit" cx="208" cy="630" r="14"/>
+          <circle class="joint-vis" cx="208" cy="630" r="6"/>
+          <text class="lbl" x="214" y="625">СТОПА.R</text>
+        </g>
+
+      </g>
+    </svg>
+
+    <div class="holo-floor"></div>
+  </div>
+
+  <aside class="info-panel" id="infoPanel">
+    <button class="close-btn" id="closeBtn">✕</button>
+    <div class="panel-scroll">
+      <div class="panel-head">
+        <span class="panel-id" id="panelId">—</span>
+        <h2 class="panel-title" id="panelTitle">—</h2>
+      </div>
+      <div class="dual">
+        <div class="block block-organic">
+          <div class="block-hdr"><span>⬡</span> ОРГАНИКА</div>
+          <img id="oImg" src="" alt="" class="block-img"/>
+          <h3 id="oTitle" class="block-sub"></h3>
+          <p id="oDesc" class="block-desc"></p>
+          <div id="oStats" class="stats"></div>
+        </div>
+        <div class="block block-mech">
+          <div class="block-hdr"><span>⬢</span> МЕХАНИКА</div>
+          <img id="mImg" src="" alt="" class="block-img"/>
+          <h3 id="mTitle" class="block-sub"></h3>
+          <p id="mDesc" class="block-desc"></p>
+          <div id="mStats" class="stats"></div>
+        </div>
+      </div>
+      <a href="https://asikayy.github.io/Quiz-game/" class="upgrade-btn" target="_blank">
+        <span class="btn-pre">[ UPGRADE ]</span>
+        ПЕРЕЙТИ К ТЕСТУ
+        <span class="btn-arr">→</span>
+      </a>
+    </div>
+  </aside>
+</main>
+
+<div class="status-bar">
+  <span id="statusText">ВЫБЕРИТЕ УЗЕЛ ДЛЯ АНАЛИЗА</span>
+  <div class="dots"><span></span><span></span><span></span></div>
+</div>
+
+<script>
+
+const DATA = {
+  head:{id:"NODE_001",title:"ЧЕРЕП / МОЗГ",
+    organic:{img:"https://images.unsplash.com/photo-1559757175-0eb30cd8c063?w=500&q=70",title:"Нейронная сеть — 86 млрд нейронов",desc:"Кора головного мозга обрабатывает сенсорные данные, управляет моторикой и когнитивными функциями. Черепная коробка из 22 костей защищает ЦНС.",stats:["86B нейронов","20% O₂ тела","1350г масса","Самовосстановление"]},
+    mech:{img:"https://images.unsplash.com/photo-1518770660439-4636190af475?w=500&q=70",title:"Нейроинтерфейс BCIv4 / Exocortex",desc:"Имплантируемый нейропроцессор обеспечивает прямое сопряжение мозг–машина, расширяет рабочую память и обеспечивает шифрованный ввод-вывод через BLE 6.0.",stats:["1024 электрода","0.3мс latency","Wi-Fi 7","AES-512"]}},
+  heart:{id:"NODE_002",title:"СЕРДЕЧНО-СОС.",
+    organic:{img:"https://images.unsplash.com/photo-1530026186672-2cd00ffc50fe?w=500&q=70",title:"Биологическое сердце — 4 камеры",desc:"Перекачивает до 7000 л крови в сутки. Синусовый узел генерирует электрический импульс. Способно к частичной регенерации при поддержке стволовых клеток.",stats:["100k уд/сут","5л/мин","60–100 BPM","Адаптивность"]},
+    mech:{img:"https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=500&q=70",title:"Кардионасос HELIX-X9",desc:"Пьезоэлектрическая помпа с магнитной левитацией ротора. Работает от биогальванического элемента на основе глюкозы. Не требует внешней зарядки.",stats:["12L/мин пиковый","0 трущихся частей","40+ лет","ЭМП-защита"]}},
+  spine:{id:"NODE_003",title:"ПОЗВОНОЧНИК Th8",
+    organic:{img:"https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&q=70",title:"Позвоночный столб — 33 позвонка",desc:"Защищает спинной мозг, обеспечивает осевую нагрузку и гибкость. Межпозвонковые диски амортизируют до 250% массы тела при динамических нагрузках.",stats:["33 позвонка","31 пара нервов","250% амортизация","S-форма"]},
+    mech:{img:"https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=500&q=70",title:"NeuroSpine Mk.III Экзохребет",desc:"Модульная углеродно-титановая конструкция с пьезосенсорами давления. Поддерживает активную коррекцию осанки и передачу данных по оптоволокну.",stats:["Grade 5 Ti","3.4кН нагрузка","36 степеней","Оптоволокно"]}},
+  "shoulder-l":{id:"NODE_004L",title:"ПЛЕЧО ЛЕВОЕ",
+    organic:{img:"https://images.unsplash.com/photo-1594381898411-846e7d193883?w=500&q=70",title:"Плечевой сустав — шаровидный",desc:"Наибольший диапазон движения среди всех суставов. Ротаторная манжета из 4 мышц стабилизирует головку плечевой кости в гленоидальной впадине.",stats:["360° вращение","4 мышцы манжеты","Суставная губа","Синовиальная жидкость"]},
+    mech:{img:"https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=500&q=70",title:"Bionix Shoulder 4-DOF",desc:"Карданный механизм с гидравлическим приводом и тактильной обратной связью. Датчики момента силы в 3 осях, интеграция с BCIv4.",stats:["4 DOF","45кг тяговое","0.1мм точность","IP68"]}},
+  "shoulder-r":{id:"NODE_004R",title:"ПЛЕЧО ПРАВОЕ",
+    organic:{img:"https://images.unsplash.com/photo-1594381898411-846e7d193883?w=500&q=70",title:"Плечевой сустав — шаровидный",desc:"Наибольший диапазон движения среди всех суставов. Ротаторная манжета из 4 мышц стабилизирует головку плечевой кости в гленоидальной впадине.",stats:["360° вращение","4 мышцы манжеты","Суставная губа","Синовиальная жидкость"]},
+    mech:{img:"https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=500&q=70",title:"Bionix Shoulder 4-DOF",desc:"Карданный механизм с гидравлическим приводом и тактильной обратной связью. Датчики момента силы в 3 осях, интеграция с BCIv4.",stats:["4 DOF","45кг тяговое","0.1мм точность","IP68"]}},
+  "elbow-l":{id:"NODE_005L",title:"ЛОКОТЬ ЛЕВЫЙ",
+    organic:{img:"https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?w=500&q=70",title:"Локтевой сустав — блоковидный",desc:"Составной сустав: плечелоктевой, плечелучевой и лучелоктевой. Обеспечивает сгибание 145° и полную пронацию/супинацию предплечья.",stats:["145° сгибание","180° ротация","3 сочленения","Хрящ"]},
+    mech:{img:"https://images.unsplash.com/photo-1518770660439-4636190af475?w=500&q=70",title:"FlexCore Elbow EX-7",desc:"Двойной шарнир из карбид-вольфрамового сплава. Электромиографический контроль. Биомимикрия мышечного веретена для интуитивного управления.",stats:["160° диапазон","80кг момент","EMG","Автосмазка"]}},
+  "elbow-r":{id:"NODE_005R",title:"ЛОКОТЬ ПРАВЫЙ",
+    organic:{img:"https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?w=500&q=70",title:"Локтевой сустав — блоковидный",desc:"Составной сустав: плечелоктевой, плечелучевой и лучелоктевой. Обеспечивает сгибание 145° и полную пронацию/супинацию предплечья.",stats:["145° сгибание","180° ротация","3 сочленения","Хрящ"]},
+    mech:{img:"https://images.unsplash.com/photo-1518770660439-4636190af475?w=500&q=70",title:"FlexCore Elbow EX-7",desc:"Двойной шарнир из карбид-вольфрамового сплава. Электромиографический контроль. Биомимикрия мышечного веретена для интуитивного управления.",stats:["160° диапазон","80кг момент","EMG","Автосмазка"]}},
+  "wrist-l":{id:"NODE_006L",title:"КИСТЬ ЛЕВАЯ",
+    organic:{img:"https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?w=500&q=70",title:"Запястье — 8 костей запястья",desc:"Запястный канал содержит 9 сухожилий и срединный нерв. Мелкая моторика обеспечивается 34 мышцами кисти и предплечья.",stats:["27 костей","34 мышцы","3 нерва","Тактильность"]},
+    mech:{img:"https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=500&q=70",title:"NanoHand WR-12 Tactile",desc:"Тактильные сенсоры 0.1мм разрешения, пьезоэлектрические актюаторы в каждом пальце. 5000 точек давления на ладони.",stats:["5000 сенсоров","0.1мм разреш.","20кг захват","Микровибрация"]}},
+  "wrist-r":{id:"NODE_006R",title:"КИСТЬ ПРАВАЯ",
+    organic:{img:"https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?w=500&q=70",title:"Запястье — 8 костей запястья",desc:"Запястный канал содержит 9 сухожилий и срединный нерв. Мелкая моторика обеспечивается 34 мышцами кисти и предплечья.",stats:["27 костей","34 мышцы","3 нерва","Тактильность"]},
+    mech:{img:"https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=500&q=70",title:"NanoHand WR-12 Tactile",desc:"Тактильные сенсоры 0.1мм разрешения, пьезоэлектрические актюаторы в каждом пальце. 5000 точек давления на ладони.",stats:["5000 сенсоров","0.1мм разреш.","20кг захват","Микровибрация"]}},
+  "hip-l":{id:"NODE_007L",title:"БЕДРО ЛЕВОЕ",
+    organic:{img:"https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&q=70",title:"Тазобедренный — шаровидный",desc:"Вертлужная впадина охватывает головку бедренной кости на 170°. Хрящевая губа увеличивает площадь контакта. Выдерживает 8x нагрузку массы тела.",stats:["8x масса тела","5 DOF","Хрящ 2–3мм","Синовия"]},
+    mech:{img:"https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=500&q=70",title:"OmniPelvis HP-9 Hydraulic",desc:"Гидравлический шаровой сустав из нитрид-титанового сплава, сфера 52мм. Интегрированный IMU для предсказательного баланса.",stats:["12x нагрузка","IMU 9DOF","Ti-N покрытие","Автосмазка"]}},
+  "hip-r":{id:"NODE_007R",title:"БЕДРО ПРАВОЕ",
+    organic:{img:"https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&q=70",title:"Тазобедренный — шаровидный",desc:"Вертлужная впадина охватывает головку бедренной кости на 170°. Хрящевая губа увеличивает площадь контакта. Выдерживает 8x нагрузку массы тела.",stats:["8x масса тела","5 DOF","Хрящ 2–3мм","Синовия"]},
+    mech:{img:"https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=500&q=70",title:"OmniPelvis HP-9 Hydraulic",desc:"Гидравлический шаровой сустав из нитрид-титанового сплава, сфера 52мм. Интегрированный IMU для предсказательного баланса.",stats:["12x нагрузка","IMU 9DOF","Ti-N покрытие","Автосмазка"]}},
+  "knee-l":{id:"NODE_008L",title:"КОЛЕНО ЛЕВОЕ",
+    organic:{img:"https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=500&q=70",title:"Коленный сустав — мыщелковый",desc:"Крупнейший сустав тела. Мениски амортизируют ударную нагрузку. Крестообразные связки предотвращают сдвиг и ротацию голени.",stats:["ПКС / ЗКС","Мениск 3мм","135° сгибание","Стабилизация"]},
+    mech:{img:"https://images.unsplash.com/photo-1518770660439-4636190af475?w=500&q=70",title:"StepForce Knee K-17",desc:"Полимерный мениск с памятью формы. Пьезорекуперация энергии при каждом шаге. Магнитореологическая амортизация в реальном времени.",stats:["MR-амортизация","Рекуперация 12Вт","155° диапазон","4кН нагрузка"]}},
+  "knee-r":{id:"NODE_008R",title:"КОЛЕНО ПРАВОЕ",
+    organic:{img:"https://images.unsplash.com/photo-1559757148-5c350d0d3c56?w=500&q=70",title:"Коленный сустав — мыщелковый",desc:"Крупнейший сустав тела. Мениски амортизируют ударную нагрузку. Крестообразные связки предотвращают сдвиг и ротацию голени.",stats:["ПКС / ЗКС","Мениск 3мм","135° сгибание","Стабилизация"]},
+    mech:{img:"https://images.unsplash.com/photo-1518770660439-4636190af475?w=500&q=70",title:"StepForce Knee K-17",desc:"Полимерный мениск с памятью формы. Пьезорекуперация энергии при каждом шаге. Магнитореологическая амортизация в реальном времени.",stats:["MR-амортизация","Рекуперация 12Вт","155° диапазон","4кН нагрузка"]}},
+  "ankle-l":{id:"NODE_009L",title:"ГОЛЕНОСТОП ЛЕВЫЙ",
+    organic:{img:"https://images.unsplash.com/photo-1539185441755-769473a23570?w=500&q=70",title:"Голеностоп — блоковидный",desc:"Ахиллово сухожилие выдерживает до 900кг. Обеспечивает дорсифлексию и плантарфлексию. Три кости: большеберцовая, малоберцовая, таранная.",stats:["900кг сухожилие","3 кости","Пронация/супинация","Баланс"]},
+    mech:{img:"https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=500&q=70",title:"Adapt Ankle A3 Terrain",desc:"Адаптивный голеностоп с terrain mapping AI. Реагирует на изменение поверхности за 8мс. Встроенные гироскопы в 3 осях.",stats:["8мс реакция","Terrain AI","3-осевой гироскоп","IP69K"]}},
+  "ankle-r":{id:"NODE_009R",title:"ГОЛЕНОСТОП ПРАВЫЙ",
+    organic:{img:"https://images.unsplash.com/photo-1539185441755-769473a23570?w=500&q=70",title:"Голеностоп — блоковидный",desc:"Ахиллово сухожилие выдерживает до 900кг. Обеспечивает дорсифлексию и плантарфлексию. Три кости: большеберцовая, малоберцовая, таранная.",stats:["900кг сухожилие","3 кости","Пронация/супинация","Баланс"]},
+    mech:{img:"https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=500&q=70",title:"Adapt Ankle A3 Terrain",desc:"Адаптивный голеностоп с terrain mapping AI. Реагирует на изменение поверхности за 8мс. Встроенные гироскопы в 3 осях.",stats:["8мс реакция","Terrain AI","3-осевой гироскоп","IP69K"]}},
+  "foot-l":{id:"NODE_010L",title:"СТОПА ЛЕВАЯ",
+    organic:{img:"https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=500&q=70",title:"Стопа — 26 костей, 33 сустава",desc:"Продольный и поперечный своды — эволюционная рессорная система. Распределяет нагрузку по 3 опорным точкам. Плантарная фасция возвращает 17% энергии шага.",stats:["26 костей","33 сустава","17% рекуперация","3 точки опоры"]},
+    mech: {
+  img: "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=500&q=70",
+  title: "CarbonStep FT-X Carbon Blade",
+  desc: "Легкая карбоновая пружина с умными нитями, которые подстраиваются под твой шаг. Возвращает треть энергии и вообще не скользит.",
+  stats: ["Возврат 32% энергии", "Умные пружины", "Вес 200г", "Нескользящее покрытие"]
+}},
+  "foot-r":{id:"NODE_010R",title:"СТОПА ПРАВАЯ",
+    organic:{img:"https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=500&q=70",title:"Стопа — 26 костей, 33 сустава",desc:"Продольный и поперечный своды — эволюционная рессорная система. Распределяет нагрузку по 3 опорным точкам. Плантарная фасция возвращает 17% энергии шага.",stats:["26 костей","33 сустава","17% рекуперация","3 точки опоры"]},
+    mech:{img:"https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=500&q=70",title:"CarbonStep FT-X Carbon Blade",desc:"Пружинящая пятка: Встроенная «подушка», которая смягчает каждый шаг и защищает колени от ударов.",stats:["Возврат трети энергии при шаге (ноги меньше устают)","Умные» пружины, запоминающие форму твоей стопы","Вес всего 200г","Нано-сцепление"]}}
+};
+
+
+const panel = document.getElementById('infoPanel');
+const statusText = document.getElementById('statusText');
+let activeId = null;
+
+function fillStats(el, arr){
+  el.innerHTML = arr.map(s=>`<span class="stat">${s}</span>`).join('');
+}
+
+function openPanel(id){
+  const d = DATA[id];
+  if(!d) return;
+  activeId = id;
+
+  document.querySelectorAll('.joint-group').forEach(g=>g.classList.remove('active'));
+  const g = document.querySelector(`.joint-group[data-id="${id}"]`);
+  if(g) g.classList.add('active');
+
+  document.getElementById('panelId').textContent = d.id;
+  document.getElementById('panelTitle').textContent = d.title;
+
+  document.getElementById('oImg').src = d.organic.img;
+  document.getElementById('oTitle').textContent = d.organic.title;
+  document.getElementById('oDesc').textContent = d.organic.desc;
+  fillStats(document.getElementById('oStats'), d.organic.stats);
+
+  document.getElementById('mImg').src = d.mech.img;
+  document.getElementById('mTitle').textContent = d.mech.title;
+  document.getElementById('mDesc').textContent = d.mech.desc;
+  fillStats(document.getElementById('mStats'), d.mech.stats);
+
+  panel.classList.add('open');
+  document.querySelector('.panel-scroll').scrollTop = 0;
+  statusText.textContent = `АНАЛИЗ: ${d.title} [${d.id}]`;
+}
+
+function closePanel(){
+  activeId = null;
+  panel.classList.remove('open');
+  document.querySelectorAll('.joint-group').forEach(g=>g.classList.remove('active'));
+  statusText.textContent = 'ВЫБЕРИТЕ УЗЕЛ ДЛЯ АНАЛИЗА';
+}
+
+document.getElementById('joints').addEventListener('click', function(e){
+  const g = e.target.closest('.joint-group');
+  if(!g) return;
+  const id = g.getAttribute('data-id');
+  if(id === activeId){
+    closePanel();
+  } else {
+    openPanel(id);
+  }
+});
+
+document.getElementById('closeBtn').addEventListener('click', closePanel);
+</script>
+</body>
+</html>
